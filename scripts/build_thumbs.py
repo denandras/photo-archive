@@ -37,10 +37,10 @@ THUMB_QUALITY = 72
 FULL_LONG_SIDE = 2560   # JPEG rendition for HEIC originals (browsers can't decode HEIC)
 FULL_QUALITY = 85
 SCAN_PREFIX = "media/kepek/Saját képek/"
-THUMB_PREFIX = "media/_web-archive/thumbs/"
-FULL_PREFIX = "media/_web-archive/fulls/"
+THUMB_PREFIX = "media/kepek/Saját képek/_web-archive/thumbs/"
+FULL_PREFIX = "media/kepek/Saját képek/_web-archive/fulls/"
 KEY_VERSION = "v2"  # bump when thumb params change — old-state entries rebuild
-WEB_ARCHIVE = "media/_web-archive/"
+WEB_ARCHIVE = "media/kepek/Saját képek/_web-archive/"  # b59
 WHITELIST_KEY = WEB_ARCHIVE + "lists/public-list.txt"
 SHARE_LIST_KEY = WEB_ARCHIVE + "lists/share-list.txt"
 STATE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".thumbs_cache.json")
@@ -72,6 +72,8 @@ def current_items(s3):
     for page in pag.paginate(Bucket=BUCKET, Prefix=SCAN_PREFIX):
         for obj in page.get("Contents", []):
             key = obj["Key"]
+            if key.startswith(WEB_ARCHIVE):
+                continue  # its own thumbs/fulls are not source photos
             if os.path.splitext(key)[1].lower() not in IMAGE_EXTS:
                 continue
             rel = key[len(SCAN_PREFIX):]

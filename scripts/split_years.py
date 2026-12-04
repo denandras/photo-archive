@@ -49,7 +49,7 @@ def main():
         cache = json.load(f)
 
     s3 = get_s3_client()
-    WEB_ARCHIVE = "media/_web-archive/"  # 58: whitelist lives here, not in the user's folder tree
+    WEB_ARCHIVE = "media/kepek/Saját képek/_web-archive/"  # b59: inside the library root, beside _temp/
     from whitelist import load_whitelist_text, parse_whitelist, is_whitelisted, is_private
     try:
         rules = parse_whitelist(load_whitelist_text(s3, BUCKET, WEB_ARCHIVE + "lists/public-list.txt"))
@@ -68,6 +68,8 @@ def main():
     for page in paginator.paginate(Bucket=BUCKET, Prefix=SCAN_PREFIX):
         for obj in page.get("Contents", []):
             key = obj["Key"]
+            if key.startswith(WEB_ARCHIVE):
+                continue  # derived web archive, not a source photo
             if os.path.splitext(key)[1].lower() not in IMAGE_EXTS:
                 continue
             if not is_whitelisted(key[len(SCAN_PREFIX):], rules):

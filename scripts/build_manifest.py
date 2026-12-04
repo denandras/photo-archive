@@ -31,7 +31,7 @@ CACHE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".manifest
 PUBLISH_TAG = "public"  # kept for cache compat; whitelist file is authoritative now
 IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".heic")
 SCAN_PREFIX = "media/kepek/Saját képek/"
-WEB_ARCHIVE = "media/_web-archive/"
+WEB_ARCHIVE = "media/kepek/Saját képek/_web-archive/"  # b59: back inside the library root, beside _temp/
 WHITELIST_KEY = WEB_ARCHIVE + "lists/public-list.txt"
 SHARE_LIST_KEY = WEB_ARCHIVE + "lists/share-list.txt"
 HEAD_BYTES = 262144  # 256 KB covers EXIF + IPTC segments of any X100V JPEG
@@ -75,6 +75,11 @@ def list_s3_images(s3, limit=None):
     for page in paginator.paginate(Bucket=BUCKET, Prefix=SCAN_PREFIX):
         for obj in page.get("Contents", []):
             key = obj["Key"]
+            # The web archive now lives INSIDE the scan root: never treat its
+            # thumbs/fulls as source photos (they sit under whitelisted folders
+            # and would otherwise re-publish themselves).
+            if key.startswith(WEB_ARCHIVE):
+                continue
             if os.path.splitext(key)[1].lower() in IMAGE_EXTS:
                 imgs.append({"key": key, "size": obj["Size"], "etag": obj["ETag"]})
                 if limit and len(imgs) >= limit:
