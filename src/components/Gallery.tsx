@@ -111,8 +111,16 @@ function useViewportCornerFit(active: boolean) {
       const vv = (window as any).visualViewport;
       const ox = vv ? vv.offsetLeft : 0;
       const oy = vv ? vv.offsetTop : 0;
+      const vh = vv ? vv.height : window.innerHeight;
       el.style.setProperty("--lb-ox", `${Math.round(ox)}px`);
       el.style.setProperty("--lb-oy", `${Math.round(oy)}px`);
+      /* b63: ZOOM, not padding. The viewport box (the frame) is ALWAYS
+         (visual height - 132) tall; when the browser bars are collapsed that
+         box is scaled down so the margin ratio stays identical. Changing the
+         box's insets instead moved the frame's geometric centre — the
+         animation anchor — whenever the bars changed state, which read as
+         "the image drifts / animates off-centre". */
+      el.style.setProperty("--lb-zoom", String(Math.max(0.6, Math.min(1, (vh - 132) / (vh - 56)))));
     };
     sync();
     window.visualViewport?.addEventListener("resize", sync);

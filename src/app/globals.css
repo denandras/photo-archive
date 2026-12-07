@@ -519,37 +519,44 @@ header, footer, .year-header {
    images can animate independently while the stage keeps its shrink-wrapped
    sizing from the active slot. ===== */
 .lightbox-stage {
-  /* b62: the stage IS the visible frame — pinned to the overlay's corners
-     (--lb-ox/--lb-oy = the visual viewport origin, measured in JS) inset 24px,
-     so the 22px corner marks land exactly on the screen's corners on every
-     device. The image then centres in the box between the top bar and the
-     swipe area. */
+  /* b63: the stage sets the COORDINATE FRAME only (no size, no clipping): it
+     spans the overlay viewport and scales to the measured visual height
+     (--lb-zoom), so the image centres on the screen that is actually showing.
+     The 22px corners ride the IMAGE (.lb-inner), so there is no separate
+     frame box to keep in step with photo aspect ratios. */
   position: absolute;
-  left: calc(var(--lb-ox, 0px) + 24px);
-  right: calc(var(--lb-ox, 0px) + 24px);
-  top: calc(var(--lb-oy, 0px) + 64px);
-  bottom: calc(var(--lb-oy, 0px) + 76px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  transform: scale(var(--lb-zoom, 1));
+  transform-origin: 50% 100%;
+  display: grid; /* ALL slots stack in the same cell (siblings, not flex items:
+                    a flex row laid a second slot out BESIDE the first, so a
+                    swap's expand animation ran visibly off-centre) */
+  place-items: center;
+  pointer-events: none; /* cover the screen but only the photo opts in */
 }
 .lb-slot {
   grid-area: 1 / 1;
-  position: relative;
-  min-width: 0;
-  min-height: 0;
-  max-width: 100%;
-  max-height: 100%;
+  position: absolute;
+  inset: 0;
   z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
+  min-width: 0;
+  min-height: 0;
 }
-/* The incoming image expands ON TOP of the outgoing one */
 .lb-slot.lb-above { z-index: 2; }
 /* b48: preloading slot — fully invisible while the outgoing closes (its
    converged corners must not paint on top of the closing image) */
 .lb-slot.lb-hidden { opacity: 0; }
+/* b63: the slot is an absolutely-inset box; a max-width:100% inside it resolves
+   against the slot and collapses the photo to its intrinsic size. The stage's
+   full width/height IS the screen here, so let the image size from the stage
+   constraints (94vw / 88svh) and centre it with flex, no max on the wrapper. */
+.lb-slot > .lb-inner { max-width: none; max-height: none; }
 .lb-inner {
   position: relative;
   display: inline-block; /* shrink-wraps the img so corners sit on image */
@@ -566,8 +573,18 @@ header, footer, .year-header {
   -webkit-touch-callout: none;
   pointer-events: none;
 }
-.lightbox-stage .lightbox-img { display: block; max-width: 100%; max-height: 100%; }
-
+.lightbox-stage .lightbox-img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 94vw;
+  max-height: 88vh;
+  max-height: 88svh;
+}
+/* b63: the photo is the ONLY thing in the frame that takes touches — taps
+   outside it reach the overlay and close the lightbox; swipes still work
+   anywhere on the screen (the gesture handlers live on the overlay). */
+.lb-inner { pointer-events: auto; }
 /* Lightbox corners: fixed size (no hover-grow), brighter, offset from image edge */
 .lb-inner .corner {
   opacity: 0.9;
