@@ -12,6 +12,13 @@ export const S3_CONFIG = {
 export const s3Client = new S3Client({
   ...S3_CONFIG,
   forcePathStyle: true,
+  /* MinIO: the SDK's default flexible checksums attach x-amz-checksum-mode to
+     presigned GETs, which MinIO then folds into the signature — URL, HEAD and
+     the browser's own ranged GETs all 403 "SignatureDoesNotMatch" while a
+     plain full GET still works. Only add checksums when an operation needs
+     one. */
+  requestChecksumCalculation: "WHEN_REQUIRED",
+  responseChecksumValidation: "WHEN_REQUIRED",
 });
 
 export const BROWSER_EXTS = new Set([
