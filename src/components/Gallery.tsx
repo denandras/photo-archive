@@ -93,6 +93,42 @@ function PhotoCard({
    starts the moment the close settles. No two images are ever visible at
    once, and nothing stays open behind the new one. Close (✕ / backdrop)
    freezes any mid-swap stage to its settled image. ===== */
+/* b62: the opened photo must sit on the screen the user actually sees.
+   100svh = the height with the browser bars SHOWN, so while Safari keeps its
+   bars collapsed (the usual state mid-page) the svh box is shorter than the
+   screen and everything centres visibly high. Measure the visual viewport
+   instead and write its corner offsets onto the overlay as --lb-ox/--lb-oy;
+   the stage's "+ -" frame is inset from those corners, so the frame lands on
+   the visible corners and the photo centres between them. Re-measures on
+   resize / visualViewport changes / orientation change. */
+function useViewportCornerFit(active: boolean) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    const el = ref.current;
+    if (!el) return;
+    const sync = () => {
+      const vv = (window as any).visualViewport;
+      const ox = vv ? vv.offsetLeft : 0;
+      const oy = vv ? vv.offsetTop : 0;
+      el.style.setProperty("--lb-ox", `${Math.round(ox)}px`);
+      el.style.setProperty("--lb-oy", `${Math.round(oy)}px`);
+    };
+    sync();
+    window.visualViewport?.addEventListener("resize", sync);
+    window.visualViewport?.addEventListener("scroll", sync);
+    window.addEventListener("resize", sync);
+    window.addEventListener("orientationchange", sync);
+    return () => {
+      window.visualViewport?.removeEventListener("resize", sync);
+      window.visualViewport?.removeEventListener("scroll", sync);
+      window.removeEventListener("resize", sync);
+      window.removeEventListener("orientationchange", sync);
+    };
+  }, [active]);
+  return ref;
+}
+
 export function LightboxStage({
   photo,
   onBusyChange,
@@ -283,8 +319,17 @@ export function LightboxStage({
   }, [photo, closing, clearTimers, setBusy, armBusyWatch, doFold]);
 
   return (
+    /* b62: the stage's corners (the "+/-" frame) land on the VISIBLE viewport
+       corners, not on 100svh — on iOS the svh box is shorter than the screen
+       while Safari keeps its bars collapsed, so the frame sat visibly high. */
     <div
       className="lightbox-stage"
+      style={{
+        left: "calc(var(--lb-ox, 0px) + 24px)",
+        right: "calc(var(--lb-ox, 0px) + 24px)",
+        top: "calc(var(--lb-oy, 0px) + 24px)",
+        bottom: "calc(var(--lb-oy, 0px) + 24px)",
+      }}
       onClick={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.preventDefault()}
     >
@@ -886,6 +931,7 @@ export default function Gallery({
       return p.index > 0 ? { ...p, index: p.index - 1 } : p;
     });
   }, []);
+  const lbFitRef = useViewportCornerFit(mounted && !!lightbox);
   const closeLightbox = useCallback(() => {
     if (lbCloseTimer.current) return; // already closing
     setLbClosing(true);
@@ -1116,6 +1162,7 @@ export default function Gallery({
       {mounted && lightbox &&
         createPortal(
           <div
+            ref={lbFitRef}
             className={`lightbox${lbClosing ? " closing" : ""}`}
             onClick={closeLightbox}
             onContextMenu={(e) => e.preventDefault()}
@@ -1174,28 +1221,36 @@ export default function Gallery({
                   )}
                 </>
               )}
-              {admin && (
-                <a
-                  className="lightbox-download"
-                  href={`/api/admin/download?key=${encodeURIComponent(
-                    lightbox.photos[lightbox.index].key
-                  )}`}
-                  onClick={(e) => e.stopPropagation()}
-                  download
-                >
-                  Download
-                </a>
-              )}
-              <button
-                className="lightbox-close"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  closeLightbox();
-                }}
-                aria-label="Close"
-              >
-                &times;
-              </button>
+              {/* b62: top bar — actions gather at the top, Download sits in the
+                  top-RIGHT corner left of the close button (it used to be a
+                  bottom-right fragment, competing with the counter). */}
+              <div className="lightbox-topbar" onClick={(e) => e.stopPropagation()}>
+                <span className="lightbox-topbar-label">photo archive</span>
+                <span className="lightbox-topbar-actions">
+                  {admin && (
+                    <a
+                      className="lightbox-download"
+                      href={`/api/admin/download?key=${encodeURIComponent(
+                        lightbox.photos[lightbox.index].key
+                      )}`}
+                      onClick={(e) => e.stopPropagation()}
+                      download
+                    >
+                      Download
+                    </a>
+                  )}
+                  <button
+                    className="lightbox-close"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      closeLightbox();
+                    }}
+                    aria-label="Close"
+                  >
+                    &times;
+                  </button>
+                </span>
+              </div>
             </div>
           </div>,
           document.body,

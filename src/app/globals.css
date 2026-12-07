@@ -519,15 +519,27 @@ header, footer, .year-header {
    images can animate independently while the stage keeps its shrink-wrapped
    sizing from the active slot. ===== */
 .lightbox-stage {
-  position: relative;
-  display: grid; /* slots stack in the same cell */
-  max-width: 94vw;
-  max-height: 88vh;
-  max-height: 88svh;
+  /* b62: the stage IS the visible frame — pinned to the overlay's corners
+     (--lb-ox/--lb-oy = the visual viewport origin, measured in JS) inset 24px,
+     so the 22px corner marks land exactly on the screen's corners on every
+     device. The image then centres in the box between the top bar and the
+     swipe area. */
+  position: absolute;
+  left: calc(var(--lb-ox, 0px) + 24px);
+  right: calc(var(--lb-ox, 0px) + 24px);
+  top: calc(var(--lb-oy, 0px) + 64px);
+  bottom: calc(var(--lb-oy, 0px) + 76px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .lb-slot {
   grid-area: 1 / 1;
   position: relative;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 100%;
   z-index: 1;
   display: flex;
   align-items: center;
@@ -541,7 +553,8 @@ header, footer, .year-header {
 .lb-inner {
   position: relative;
   display: inline-block; /* shrink-wraps the img so corners sit on image */
-  max-width: 94vw;
+  max-width: 100%;
+  max-height: 100%;
 }
 .lightbox-img {
   max-width: 94vw;
@@ -553,7 +566,7 @@ header, footer, .year-header {
   -webkit-touch-callout: none;
   pointer-events: none;
 }
-.lightbox-stage .lightbox-img { display: block; }
+.lightbox-stage .lightbox-img { display: block; max-width: 100%; max-height: 100%; }
 
 /* Lightbox corners: fixed size (no hover-grow), brighter, offset from image edge */
 .lb-inner .corner {
@@ -624,17 +637,50 @@ header, footer, .year-header {
   .lightbox.closing .lb-inner .corner { transition: none; }
 }
 
-.lightbox-close {
+/* b62: ONE top bar for the lightbox's actions — label left, Download and the
+   close button right-aligned together in the top-right corner. */
+.lightbox-topbar {
   position: absolute;
-  top: 1rem;
-  right: 1.5rem;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.75rem 0 1.25rem;
+  z-index: 1001;
+  pointer-events: none;
+}
+.lightbox-topbar > * { pointer-events: auto; }
+.lightbox-topbar-label {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.66rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.35);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.lightbox-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  pointer-events: none;
+}
+.lightbox-topbar-actions > * { pointer-events: auto; }
+
+.lightbox-close {
+  position: static;
+  width: 2.25rem;
+  height: 2.25rem;
+  display: grid;
+  place-items: center;
   background: none;
   border: none;
   color: rgba(255, 255, 255, 0.7);
-  font-size: 2.5rem;
+  font-size: 2rem;
   line-height: 1;
   cursor: pointer;
-  z-index: 1001;
   transition: color 0.2s ease;
 }
 
@@ -676,24 +722,18 @@ header, footer, .year-header {
   pointer-events: none;
 }
 
-/* Full-size download (admin session / share pages): a framed mono pill at the
-   bottom-right rather than bare underlined text — the bare version was too easy
-   to miss (and sat under the iOS home indicator). safe-area inset keeps it
-   clear of the phone's bottom bar. */
+/* Full-size download (admin session / share pages): a framed mono pill in the
+   lightbox's top bar, immediately left of the close button. */
 .lightbox-download {
-  position: absolute;
-  bottom: calc(1.2rem + env(safe-area-inset-bottom, 0px));
-  right: 1.25rem;
-  padding: 0.5rem 0.9rem;
+  padding: 0.42rem 0.8rem;
   border: 1px solid rgba(255, 255, 255, 0.35);
   background: rgba(0, 0, 0, 0.55);
   color: rgba(255, 255, 255, 0.85);
   font-family: var(--font-geist-mono), monospace;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   text-decoration: none;
-  z-index: 1001;
   cursor: pointer;
   transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
   -webkit-user-select: none;
