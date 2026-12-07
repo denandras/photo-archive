@@ -847,6 +847,21 @@ export default function Gallery({
     meta: { year: string; day: string };
   } | null>(null);
   const [mounted, setMounted] = useState(false);
+  /* Admin session (set from /admin): while present, the OPENED photo grows a
+     Download button. Never on the cards — the opened view only. */
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/admin/status", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (alive) setAdmin(!!d?.admin);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
   /* b55: ?p=<front index> from a shared link — restore that row's marquee
      position once it has measured. null = plain load. */
   const [restore, setRestore] = useState<{ day: string; front: number } | null>(null);
@@ -1158,6 +1173,18 @@ export default function Gallery({
                     </button>
                   )}
                 </>
+              )}
+              {admin && (
+                <a
+                  className="lightbox-download"
+                  href={`/api/admin/download?key=${encodeURIComponent(
+                    lightbox.photos[lightbox.index].key
+                  )}`}
+                  onClick={(e) => e.stopPropagation()}
+                  download
+                >
+                  Download
+                </a>
               )}
               <button
                 className="lightbox-close"

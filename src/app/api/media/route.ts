@@ -1,23 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { s3Client } from "@/lib/s3";
-
-// A dot + lowercase p on a title marks it private ("date.p" folder, "name.p.jpg"
-// file): excluded server-side at every layer, including this final one.
-const IMAGE_EXTS = [".jpg", ".jpeg", ".png", ".webp", ".heic"];
-function isPrivate(key: string): boolean {
-  return key.split("/").some((part) => {
-    const low = part.toLowerCase();
-    for (const ext of IMAGE_EXTS) {
-      if (low.endsWith(ext)) {
-        part = part.slice(0, -ext.length);
-        break;
-      }
-    }
-    return part.endsWith(".p");
-  });
-}
+import { s3Client, isPrivate } from "@/lib/s3";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);

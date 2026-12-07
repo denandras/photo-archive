@@ -24,3 +24,33 @@ export function fullKeyOf(key: string): string {
   const ext = key.split(".").pop()?.toLowerCase() || "";
   return ext === "heic" || ext === "heif" ? `kepek/Saját képek/_web-archive/fulls/${key}.jpg` : key;
 }
+
+// A dot + lowercase p on a title marks it private ("date.p" folder, "name.p.jpg"
+// file): excluded server-side at every layer, including the media routes.
+const IMAGE_EXTS = [".jpg", ".jpeg", ".png", ".webp", ".heic"];
+
+export function isPrivate(key: string): boolean {
+  return key.split("/").some((part) => {
+    const low = part.toLowerCase();
+    for (const ext of IMAGE_EXTS) {
+      if (low.endsWith(ext)) {
+        part = part.slice(0, -ext.length);
+        break;
+      }
+    }
+    return part.endsWith(".p");
+  });
+}
+
+// Filename a download saves as: the original basename, except HEIC/HEIF
+// originals which download as the JPEG rendition's name.
+export function downloadNameOf(key: string): string {
+  const b = key.split("/").pop() || "photo.jpg";
+  return b.replace(/\.(heic|heif)$/i, ".jpg");
+}
+
+// ASCII fallback + RFC 5987 UTF-8 filename, so Hungarian accents survive.
+export function contentDisposition(name: string): string {
+  const ascii = name.replace(/[^\w.\- ()]/g, "_").slice(0, 120);
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+}

@@ -700,3 +700,117 @@ header, footer, .year-header {
   color: #fff;
   text-decoration-color: rgba(255, 255, 255, 0.7);
 }
+
+/* ===== Admin page (password gate; one-year session) ===== */
+.admin-page {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 2rem;
+  background: #000;
+  color: #fff;
+}
+.admin-frame {
+  position: relative;
+  width: min(420px, 100%);
+  padding: 2.6rem 2rem 2rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.admin-title {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  text-align: center;
+}
+.admin-sub {
+  margin-top: 0.6rem;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.16em;
+  color: rgba(255, 255, 255, 0.4);
+  text-transform: uppercase;
+  text-align: center;
+}
+.admin-form {
+  margin-top: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.admin-label {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45);
+}
+.admin-input {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 0;
+  color: #fff;
+  padding: 0.7rem 0.8rem;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.95rem;
+  outline: none;
+}
+.admin-input:focus {
+  border-color: rgba(255, 255, 255, 0.6);
+}
+.admin-btn {
+  display: block;
+  text-align: center;
+  background: #fff;
+  border: 1px solid #fff;
+  color: #000;
+  padding: 0.72rem 0.8rem;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.76rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+.admin-btn:hover {
+  background: transparent;
+  color: #fff;
+}
+.admin-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.admin-quiet {
+  align-self: center;
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.4);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+  margin-top: 0.4rem;
+}
+.admin-quiet:hover {
+  color: #fff;
+}
+.admin-note {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.76rem;
+  line-height: 1.55;
+  letter-spacing: 0.03em;
+  color: rgba(255, 255, 255, 0.6);
+}
+.admin-note.dim {
+  color: rgba(255, 255, 255, 0.35);
+}
+.admin-error {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.74rem;
+  color: #ff9f9f;
+}
