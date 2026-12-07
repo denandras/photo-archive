@@ -33,14 +33,15 @@ export default async function Page() {
             return BROWSER_EXTS.has(ext);
           })
           .map((p) => {
-            const ext = p.key.split(".").pop()?.toLowerCase() || "";
-            // HEIC originals are not browser-renderable — serve the JPEG rendition
-            const fullKey = ext === "heic" || ext === "heif"
-              ? `kepek/Saját képek/_web-archive/fulls/${p.key}.jpg`
-              : p.key;
+            /* b65b: thumbs AND the opened view both come from the DERIVED
+               renditions the thumb builder publishes (thumbs/<key>,
+               fulls/<key>.jpg). Linking the raw file for the lightbox made
+               the browser re-download the multi-MB original for every photo
+               the rows pre-load, and the raw HEIC/PSD-sized files could not
+               render at all outside Safari. */
             return {
               src: `/api/media?key=${encodeURIComponent("kepek/Saját képek/_web-archive/thumbs/" + p.key)}`,
-              full: `/api/media?key=${encodeURIComponent(fullKey)}`,
+              full: `/api/media?key=${encodeURIComponent(`kepek/Saját képek/_web-archive/fulls/${p.key}.jpg`)}`,
               key: p.key,
               w: p.width || 600,
               h: p.height || 400,
