@@ -909,21 +909,6 @@ export default function Gallery({
     meta: { year: string; day: string };
   } | null>(null);
   const [mounted, setMounted] = useState(false);
-  /* Admin session (set from /admin): while present, the OPENED photo grows a
-     Download button. Never on the cards — the opened view only. */
-  const [admin, setAdmin] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    fetch("/api/admin/status", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d) => {
-        if (alive) setAdmin(!!d?.admin);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, []);
   /* b55: ?p=<front index> from a shared link — restore that row's marquee
      position once it has measured. null = plain load. */
   const [restore, setRestore] = useState<{ day: string; front: number } | null>(null);
@@ -1244,18 +1229,32 @@ export default function Gallery({
               <div className="lightbox-topbar" onClick={(e) => e.stopPropagation()}>
                 <span className="lightbox-topbar-label">photo archive</span>
                 <span className="lightbox-topbar-actions">
-                  {admin && (
-                    <a
-                      className="lightbox-download"
-                      href={`/api/admin/download?key=${encodeURIComponent(
-                        lightbox.photos[lightbox.index].key
-                      )}`}
-                      onClick={(e) => e.stopPropagation()}
-                      download
-                    >
-                      Download
-                    </a>
-                  )}
+                  {(() => {
+                    /* b66: public again. The originals were never secret — the
+                       year JSONs are public and /api/media serves any
+                       non-private key to any visitor — the admin gate only
+                       hid the button from guests. Downloads go through
+                       /api/media?dl= so the origin's Content-Disposition
+                       makes it a save, not a tab; HEIC saves as its JPEG
+                       rendition. */
+                    const cur = lightbox.photos[lightbox.index];
+                    const isHeic = /\.(heic|heif)$/i.test(cur.key);
+                    const dlKey = isHeic
+                      ? `kepek/Saját képek/_web-archive/fulls/${cur.key}.jpg`
+                      : cur.key;
+                    const dlName = isHeic
+                      ? `${cur.key.split("/").pop()}.jpg`
+                      : cur.key.split("/").pop() || "photo.jpg";
+                    return (
+                      <a
+                        className="lightbox-download"
+                        href={`/api/media?key=${encodeURIComponent(dlKey)}&dl=${encodeURIComponent(dlName)}`}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        Download
+                      </a>
+                    );
+                  })()}
                   <button
                     className="lightbox-close"
                     onClick={(e) => {
