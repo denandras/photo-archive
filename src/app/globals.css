@@ -676,29 +676,34 @@ header, footer, .year-header {
   pointer-events: none;
 }
 
-/* Full-size download (share pages): sits bottom-right, echoes the counter's
-   mono chrome. Anchor styled as text — the real download force is the
-   Content-Disposition the API pins onto the presigned redirect. */
+/* Full-size download (admin session / share pages): a framed mono pill at the
+   bottom-right rather than bare underlined text — the bare version was too easy
+   to miss (and sat under the iOS home indicator). safe-area inset keeps it
+   clear of the phone's bottom bar. */
 .lightbox-download {
   position: absolute;
-  bottom: 1.4rem;
-  right: 1.5rem;
-  color: rgba(255, 255, 255, 0.55);
+  bottom: calc(1.2rem + env(safe-area-inset-bottom, 0px));
+  right: 1.25rem;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.55);
+  color: rgba(255, 255, 255, 0.85);
   font-family: var(--font-geist-mono), monospace;
-  font-size: 0.8rem;
-  letter-spacing: 0.04em;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  text-decoration-color: rgba(255, 255, 255, 0.3);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-decoration: none;
   z-index: 1001;
   cursor: pointer;
-  transition: color 0.2s ease, text-decoration-color 0.2s ease;
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
   -webkit-user-select: none;
   user-select: none;
 }
-.lightbox-download:hover {
-  color: #fff;
-  text-decoration-color: rgba(255, 255, 255, 0.7);
+.lightbox-download:hover,
+.lightbox-download:focus-visible {
+  color: #000;
+  background: #fff;
+  border-color: #fff;
 }
 
 /* ===== Admin page (password gate; one-year session) ===== */
