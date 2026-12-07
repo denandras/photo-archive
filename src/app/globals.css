@@ -504,12 +504,13 @@ header, footer, .year-header {
    iOS overlays plain fixed/vh content with its top+bottom bars (worst at page
    top); svh never extends past them, so nothing gets cut in either state. */
 .lightbox-fit {
+  /* b64: height comes from JS (--lb-cv = the largest settled visual-viewport
+     height since open); nothing in the lightbox reads 100svh anymore. */
   position: absolute;
   left: 0;
   right: 0;
   top: 0;
-  height: 100vh;
-  height: 100svh;
+  height: var(--lb-cv, 100vh);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -519,23 +520,14 @@ header, footer, .year-header {
    images can animate independently while the stage keeps its shrink-wrapped
    sizing from the active slot. ===== */
 .lightbox-stage {
-  /* b63: the stage sets the COORDINATE FRAME only (no size, no clipping): it
-     spans the overlay viewport and scales to the measured visual height
-     (--lb-zoom), so the image centres on the screen that is actually showing.
-     The 22px corners ride the IMAGE (.lb-inner), so there is no separate
-     frame box to keep in step with photo aspect ratios. */
+  /* b64: fills the JS-sized canvas exactly. No own sizing, no transform.
+     All slots are grid cells of this one box, so the swap's clip-path close
+     and open share a single centre (b63). The 22px corners ride the IMAGE. */
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  transform: scale(var(--lb-zoom, 1));
-  transform-origin: 50% 100%;
-  display: grid; /* ALL slots stack in the same cell (siblings, not flex items:
-                    a flex row laid a second slot out BESIDE the first, so a
-                    swap's expand animation ran visibly off-centre) */
+  inset: 0;
+  display: grid;
   place-items: center;
-  pointer-events: none; /* cover the screen but only the photo opts in */
+  pointer-events: none; /* cover the canvas but only the photo opts in */
 }
 .lb-slot {
   grid-area: 1 / 1;
@@ -565,8 +557,8 @@ header, footer, .year-header {
 }
 .lightbox-img {
   max-width: 94vw;
-  max-height: 88vh;
-  max-height: 88svh;
+  max-height: 88vh; /* b64: vh, not svh — 100svh is a load-time snapshot and
+                       is what made the photo sit low; the fit box is JS-sized */
   object-fit: contain;
   user-select: none;
   -webkit-user-select: none;
@@ -578,8 +570,7 @@ header, footer, .year-header {
   width: auto;
   height: auto;
   max-width: 94vw;
-  max-height: 88vh;
-  max-height: 88svh;
+  max-height: 88vh; /* b64: see .lightbox-img */
 }
 /* b63: the photo is the ONLY thing in the frame that takes touches — taps
    outside it reach the overlay and close the lightbox; swipes still work

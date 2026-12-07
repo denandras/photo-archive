@@ -101,37 +101,46 @@ function PhotoCard({
    the stage's "+ -" frame is inset from those corners, so the frame lands on
    the visible corners and the photo centres between them. Re-measures on
    resize / visualViewport changes / orientation change. */
+/* b64: JS is the source of truth for the lightbox's vertical geometry —
+   the "it gets lower every hard refresh" creep. iOS's CSS safe heights are
+   unreliable here: 100svh is captured at load (a cold refresh mid bar-
+   animation bakes in a short one), and every visualViewport resize fires
+   while Safari animates its bars, so a per-event sync reads intermediate
+   heights and each check leaves the box a little off. So:
+   - the canvas height is measured and written ONCE on open;
+   - it only ever GROWS, and a reading only counts once the viewport has
+     been stable for 250ms (a settled number can't ratchet downward). */
 function useViewportCornerFit(active: boolean) {
   const ref = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!active) return;
     const el = ref.current;
     if (!el) return;
-    const sync = () => {
+    let best = 0;
+    let settle: ReturnType<typeof setTimeout> | null = null;
+    const current = () => {
       const vv = (window as any).visualViewport;
-      const ox = vv ? vv.offsetLeft : 0;
-      const oy = vv ? vv.offsetTop : 0;
-      const vh = vv ? vv.height : window.innerHeight;
-      el.style.setProperty("--lb-ox", `${Math.round(ox)}px`);
-      el.style.setProperty("--lb-oy", `${Math.round(oy)}px`);
-      /* b63: ZOOM, not padding. The viewport box (the frame) is ALWAYS
-         (visual height - 132) tall; when the browser bars are collapsed that
-         box is scaled down so the margin ratio stays identical. Changing the
-         box's insets instead moved the frame's geometric centre — the
-         animation anchor — whenever the bars changed state, which read as
-         "the image drifts / animates off-centre". */
-      el.style.setProperty("--lb-zoom", String(Math.max(0.6, Math.min(1, (vh - 132) / (vh - 56)))));
+      return vv ? vv.height : window.innerHeight;
     };
-    sync();
-    window.visualViewport?.addEventListener("resize", sync);
-    window.visualViewport?.addEventListener("scroll", sync);
-    window.addEventListener("resize", sync);
-    window.addEventListener("orientationchange", sync);
+    const write = (h: number) => {
+      if (h > best) best = h;
+      el.style.setProperty("--lb-cv", `${Math.round(best)}px`);
+    };
+    write(current());
+    const schedule = () => {
+      const h = current();
+      if (h > best) write(h); // a taller settled reading is always safe
+      if (settle) clearTimeout(settle);
+      settle = setTimeout(() => write(current()), 250);
+    };
+    window.visualViewport?.addEventListener("resize", schedule);
+    window.addEventListener("resize", schedule);
+    window.addEventListener("orientationchange", schedule);
     return () => {
-      window.visualViewport?.removeEventListener("resize", sync);
-      window.visualViewport?.removeEventListener("scroll", sync);
-      window.removeEventListener("resize", sync);
-      window.removeEventListener("orientationchange", sync);
+      if (settle) clearTimeout(settle);
+      window.visualViewport?.removeEventListener("resize", schedule);
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("orientationchange", schedule);
     };
   }, [active]);
   return ref;
