@@ -867,3 +867,123 @@ header, footer, .year-header {
   font-size: 0.74rem;
   color: #ff9f9f;
 }
+
+/* Admin dashboard (owner): the unlisted share pages, one row each. */
+.admin-frame.wide {
+  width: min(700px, 100%);
+}
+.admin-shares-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  padding-bottom: 0.55rem;
+}
+.admin-count {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.95rem;
+  letter-spacing: 0.05em;
+  color: #fff;
+}
+.admin-share-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.admin-share {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    "main actions"
+    "meta actions";
+  gap: 0.3rem 1rem;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  align-items: center;
+}
+.admin-share-main {
+  grid-area: main;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.admin-share-slug {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.9rem;
+  letter-spacing: 0.04em;
+  color: #fff;
+  text-decoration: none;
+  word-break: break-all;
+}
+.admin-share-slug:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.admin-share-folder {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.38);
+  word-break: break-all;
+}
+.admin-share-meta {
+  grid-area: meta;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  color: rgba(255, 255, 255, 0.6);
+}
+.admin-share-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+}
+.admin-share-actions {
+  grid-area: actions;
+  display: flex;
+  gap: 0.4rem;
+}
+.admin-chip {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: rgba(255, 255, 255, 0.85);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.66rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: none;
+  padding: 0.4rem 0.6rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.admin-chip:hover {
+  background: #fff;
+  color: #000;
+}
+.admin-actions {
+  margin-top: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+@media (max-width: 560px) {
+  .admin-share {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "main"
+      "meta"
+      "actions";
+  }
+  .admin-share-actions {
+    justify-content: flex-start;
+  }
+}
