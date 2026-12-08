@@ -9,6 +9,14 @@ import { useCallback, useEffect, useState } from "react";
 
 type State = "checking" | "anon" | "admin";
 
+type Ready = {
+  folder: string;
+  photos: number;
+  span: string;
+  suggested: string;
+  line: string;
+};
+
 type Share = {
   slug: string;
   folder: string;
@@ -30,7 +38,9 @@ export default function AdminClient() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [shares, setShares] = useState<Share[] | null>(null);
+  const [ready, setReady] = useState<Ready[] | null>(null);
   const [copied, setCopied] = useState<string>("");
+  const [copiedFolder, setCopiedFolder] = useState<string>("");
 
   useEffect(() => {
     let alive = true;
@@ -49,22 +59,49 @@ export default function AdminClient() {
     fetch("/api/admin/shares", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : { shares: [] }))
       .then((d) => {
-        if (alive) setShares(Array.isArray(d?.shares) ? d.shares : []);
+        if (!alive) return;
+        setShares(Array.isArray(d?.shares) ? d.shares : []);
+        setReady(Array.isArray(d?.ready) ? d.ready : []);
       })
-      .catch(() => alive && setShares([]));
+      .catch(() => {
+        if (!alive) return;
+        setShares([]);
+        setReady([]);
+      });
     return () => {
       alive = false;
     };
   }, [state]);
 
-  const copy = useCallback(async (url: string) => {
+  /* The clipboard API needs a secure context (https / localhost); on a plain
+     http LAN address it is missing, so fall back to the legacy copy command. */
+  const copy = useCallback(async (url: string, kind?: string) => {
+    const full = /^https?:\/\//.test(url) ? url : `${window.location.origin}${url}`;
+    let ok = false;
     try {
-      await navigator.clipboard.writeText(url);
-      setCopied(url);
-      window.setTimeout(() => setCopied((c) => (c === url ? "" : c)), 1600);
+      await navigator.clipboard.writeText(full);
+      ok = true;
     } catch {
-      setCopied("");
+      const ta = document.createElement("textarea");
+      ta.value = full;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        ok = document.execCommand("copy");
+      } catch {
+        ok = false;
+      }
+      document.body.removeChild(ta);
     }
+    setCopied(kind === "folder" ? "__line__" : url);
+    setCopiedFolder(kind === "folder" ? url : "");
+    window.setTimeout(() => {
+      setCopied("");
+      setCopiedFolder("");
+    }, 4000);
   }, []);
 
   const signIn = useCallback(
@@ -180,9 +217,9 @@ export default function AdminClient() {
                       <button
                         type="button"
                         className="admin-chip"
-                        onClick={() => copy(s.url)}
+                        onClick={() => copy(`/s/${s.slug}`)}
                       >
-                        {copied === s.url ? "copied" : "copy link"}
+                        {copied === `/s/${s.slug}` ? "copied" : "copy link"}
                       </button>
                       <a
                         className="admin-chip"
@@ -198,6 +235,77 @@ export default function AdminClient() {
                 ))}
               </ul>
             )}
+
+            <div className="admin-shares-head admin-ready-head">
+              <span className="admin-label">ready to share</span>
+              <span className="admin-count">
+                {ready ? ready.length : "—"}
+              </span>
+            </div>
+
+            {ready === null && <p className="admin-note dim">loading…</p>}
+
+            {ready !== null && ready.length === 0 && (
+              <p className="admin-note dim">
+                no new folders — every date folder is already public or already
+                shared.
+              </p>
+            )}
+
+            {ready !== null && ready.length > 0 && (
+              <ul className="admin-share-list">
+                {ready.map((f) => (
+                  <li key={f.folder} className="admin-share">
+                    <div className="admin-share-main">
+                      <span className="admin-share-slug">{f.folder}</span>
+                      <span className="admin-share-folder">
+                        {f.photos} photo{f.photos === 1 ? "" : "s"}
+                        {f.suggested ? ` · becomes /s/${f.suggested}` : ""}
+                      </span>
+                    </div>
+                    <div className="admin-share-meta">
+                      <span>{f.span}</span>
+                    </div>
+                    <div className="admin-share-actions">
+                      <button
+                        type="button"
+                        className="admin-chip"
+                        onClick={() => copy(f.line, "folder")}
+                      >
+                        {copied === "__line__" && copiedFolder === f.folder
+                          ? "copied — paste into share-list.txt"
+                          : "copy share line"}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div className="admin-guide">
+              <span className="admin-label">how sharing works</span>
+              <ol className="admin-steps">
+                <li>
+                  A folder on the archive grid is public. Everything else
+                  stays off it — a folder name ending in <code>.p</code> is
+                  private everywhere, never viewable and never shareable.
+                </li>
+                <li>
+                  An unlisted share page shows one folder to anyone holding
+                  the link, and nothing on the archive grid.
+                </li>
+                <li>
+                  To hand out a roll without publishing it: upload it as its
+                  own folder, then copy its share line below into
+                  <code>share-list.txt</code> in the bucket.
+                </li>
+                <li>
+                  The next sync (every 15 minutes) builds the page; it appears
+                  above with a copy-link, a whole-folder zip and its photos
+                  open to whoever you send the link to.
+                </li>
+              </ol>
+            </div>
 
             <div className="admin-actions">
               <a className="admin-btn" href="/">
