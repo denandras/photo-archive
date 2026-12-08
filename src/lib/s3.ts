@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { S3Client } from "@aws-sdk/client-s3";
 
 export const S3_CONFIG = {
@@ -60,4 +61,21 @@ export function downloadNameOf(key: string): string {
 export function contentDisposition(name: string): string {
   const ascii = name.replace(/[^\w.\- ()]/g, "_").slice(0, 120);
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+}
+
+/** Signature for a share-link download: only the share page can mint it (the
+    secret lives server-side). Ties the save to one exact key + filename, so
+    a bare `?dl=` from anyone else is served inline, never as a download. */
+export function shareDownloadSig(key: string, name: string): string {
+  const secret =
+    process.env.SHARE_DL_SECRET ||
+    process.env.ADMIN_SESSION_SECRET ||
+    process.env.ADMIN_PASSWORD ||
+    "";
+  if (!secret) return "";
+  return crypto
+    .createHmac("sha256", secret)
+    .update(`${key}\n${name}`)
+    .digest("base64url")
+    .slice(0, 32);
 }

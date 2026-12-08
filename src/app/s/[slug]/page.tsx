@@ -6,6 +6,7 @@ import ShareGallery from "@/components/ShareGallery";
 import { SiteHeader } from "@/components/Header";
 import { SiteFooter } from "@/components/Footer";
 import BuildWatchdog from "@/components/BuildWatchdog";
+import { shareDownloadSig } from "@/lib/s3";
 
 type SharePhoto = {
   key: string; // S3 key relative to media/
@@ -87,9 +88,16 @@ export default async function SharePage({
         ext === "heic" || ext === "heif"
           ? `${p.key.split("/").pop()}.jpg`
           : p.key.split("/").pop() || "photo.jpg";
+      const dlKey = fullKeyOf(p);
+      // A save needs a signature minted here (server-side secret) — /api/media
+      // refuses a bare `dl=` from anyone else (b67).
+      const dl =
+        `/api/media?key=${encodeURIComponent(dlKey)}&dl=${encodeURIComponent(dlName)}` +
+        `&sig=${encodeURIComponent(shareDownloadSig(dlKey, dlName))}`;
       return {
         src: mediaUrl(`kepek/Saját képek/_web-archive/thumbs/${p.key}`),
         full: mediaUrl(fullKeyOf(p)),
+        dl,
         key: p.key,
         name: dlName,
         w: p.width || 600,

@@ -9,13 +9,12 @@ import { useRef, useEffect, useCallback, useState } from "react";
 import { createPortal } from "react-dom";
 import { ScrollRow, LightboxStage } from "./Gallery";
 
-type Photo = { src: string; full: string; key: string; w: number; h: number; name: string };
+type Photo = { src: string; full: string; dl: string; key: string; w: number; h: number; name: string };
 
 function downloadHref(p: Photo) {
-  // `dl=<filename>` pins Content-Disposition: attachment at the origin — the
-  // presigned redirect carries it, which an anchor download attr can't.
-  const sep = p.full.includes("?") ? "&" : "?";
-  return `${p.full}${sep}dl=${encodeURIComponent(p.name)}`;
+  // b67: the save href (key + name + signature) is built SERVER-SIDE in the
+  // share page and handed down — /api/media only honours a signed `dl=`.
+  return p.dl;
 }
 
 export default function ShareGallery({ photos, slug }: { photos: Photo[]; slug: string }) {
