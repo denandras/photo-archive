@@ -39,9 +39,17 @@ export default async function Page() {
                the browser re-download the multi-MB original for every photo
                the rows pre-load, and the raw HEIC/PSD-sized files could not
                render at all outside Safari. */
+            /* fulls/ only exist for HEIC (the builder makes JPEG renditions of
+               those alone). Mapping every photo to fulls/<key>.jpg 404'd the
+               lightbox for every JPEG — the thumb builder never publishes a
+               rendition for formats browsers already decode. */
+            const isHeic = /\.(heic|heif)$/i.test(p.key);
+            const fullKey = isHeic
+              ? `kepek/Saját képek/_web-archive/fulls/${p.key}.jpg`
+              : p.key;
             return {
               src: `/api/media?key=${encodeURIComponent("kepek/Saját képek/_web-archive/thumbs/" + p.key)}`,
-              full: `/api/media?key=${encodeURIComponent(`kepek/Saját képek/_web-archive/fulls/${p.key}.jpg`)}`,
+              full: `/api/media?key=${encodeURIComponent(fullKey)}`,
               key: p.key,
               w: p.width || 600,
               h: p.height || 400,
