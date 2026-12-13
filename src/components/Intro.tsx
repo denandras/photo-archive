@@ -20,8 +20,8 @@ export default function Intro() {
       return;
     }
     sessionStorage.setItem("introPlayed", "1");
-    const t1 = window.setTimeout(() => setOpening(true), 1000);
-    const t2 = window.setTimeout(() => setGone(true), 2100);
+    const t1 = window.setTimeout(() => setOpening(true), 170);
+    const t2 = window.setTimeout(() => setGone(true), 500);
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);

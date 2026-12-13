@@ -1251,7 +1251,26 @@ export default function Gallery({
                       href={`/api/admin/download?key=${encodeURIComponent(
                         lightbox.photos[lightbox.index].key
                       )}`}
-                      onClick={(e) => e.stopPropagation()}
+                      onClick={async (e) => {
+                        e.stopPropagation();
+                        // b71: a download that fails at the HTTP layer shows up
+                        // only as the browser's generic "check your connection".
+                        // Verify the session first so an expired cookie gets a
+                        // real sentence instead.
+                        try {
+                          const r = await fetch("/api/admin/status", {
+                            cache: "no-store",
+                          });
+                          const d = await r.json().catch(() => ({}));
+                          if (!d?.admin) {
+                            e.preventDefault();
+                            alert("Admin session expired — log in again at /admin.");
+                          }
+                        } catch {
+                          e.preventDefault();
+                          alert("Download failed — the archive did not respond.");
+                        }
+                      }}
                       download
                     >
                       Download

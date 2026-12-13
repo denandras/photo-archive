@@ -373,7 +373,7 @@ body {
   justify-content: center;
   padding-bottom: 9%;
   opacity: 0;
-  animation: introFlash 0.95s steps(1, end) 1 forwards;
+  animation: introFlash 0.16s steps(1, end) 1 forwards;
 }
 .intro-t1 {
   font-family: var(--font-geist-sans), sans-serif;
@@ -407,9 +407,9 @@ body {
 /* The big opening: frame expands over the viewport while the screen fades,
    the corner marks riding the edges out to the viewport corners */
 .intro-opening .intro-frame {
-  transition: width 0.95s cubic-bezier(0.16, 1, 0.3, 1),
-              height 0.95s cubic-bezier(0.16, 1, 0.3, 1),
-              opacity 0.3s ease 0.78s;
+  transition: width 0.26s cubic-bezier(0.16, 1, 0.3, 1),
+              height 0.26s cubic-bezier(0.16, 1, 0.3, 1),
+              opacity 0.1s ease 0.22s;
   width: 100vw;
   height: 100svh;
   padding-bottom: 40px;
@@ -417,10 +417,10 @@ body {
 .intro-opening .intro-t1,
 .intro-opening .intro-t2 {
   opacity: 0;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.1s ease;
 }
 .intro-opening {
-  animation: introFade 0.32s ease 0.9s forwards;
+  animation: introFade 0.12s ease 0.24s forwards;
 }
 @keyframes introFade {
   to { opacity: 0; }
