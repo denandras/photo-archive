@@ -127,17 +127,37 @@ def main():
     full_keys = {FULL_PREFIX + it["key"][len("media/"):] + ".jpg" for it in items if is_heic(it["key"])}
     live_keys = {it["key"] for it in items}
 
-    pending = [it for it in items
-               if state.get(f"{it['key']}|{it['size']}|{it['etag']}|{KEY_VERSION}") is not True]
+    pag = s3.get_paginator("list_objects_v2")
+
+    def list_keys(prefix):
+        return {obj["Key"] for page in pag.paginate(Bucket=BUCKET, Prefix=prefix)
+                for obj in page.get("Contents", [])}
+
+    existing_thumbs = list_keys(THUMB_PREFIX)
+    existing_fulls = list_keys(FULL_PREFIX)
+
+    def has_renditions(it):
+        # State can be stale (bucket objects lost/restored) — trust the bucket.
+        if state.get(f"{it['key']}|{it['size']}|{it['etag']}|{KEY_VERSION}") is not True:
+            return False
+        rel = it["key"][len("media/"):]
+        if THUMB_PREFIX + rel not in existing_thumbs:
+            return False
+        if is_heic(it["key"]) and FULL_PREFIX + rel + ".jpg" not in existing_fulls:
+            return False
+        return True
+
+    pending = [it for it in items if not has_renditions(it)]
     if limit:
         pending = pending[:limit]
     heic_n = sum(1 for it in items if is_heic(it["key"]))
     print(f"{len(items)} publishable images ({heic_n} heic), {len(pending)} thumbs to build", flush=True)
 
+    build_keys = {it["key"] for it in pending}
     done = 0
     for it in items:
         ckey = f"{it['key']}|{it['size']}|{it['etag']}|{KEY_VERSION}"
-        if state.get(ckey) is True:
+        if it["key"] not in build_keys:
             continue
         try:
             resp = s3.get_object(Bucket=BUCKET, Key=it["key"])
