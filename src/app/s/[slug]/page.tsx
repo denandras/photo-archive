@@ -36,6 +36,10 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
+  // Metadata renders in the prerender pass too; stop it at request time before
+  // touching the share store (the S3 SDK calls crypto.randomUUID(), which
+  // Cache Components rejects while prerendering).
+  await connection();
   // Invalid slugs (the "__none__" build placeholder, any path-ish attempt)
   // never reach the share store.
   if (!isValidSlug(slug)) notFound();
