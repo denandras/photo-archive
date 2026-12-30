@@ -65,14 +65,17 @@ export function contentDisposition(name: string): string {
 
 /** Signature for a share-link download: only the share page can mint it (the
     secret lives server-side). Ties the save to one exact key + filename, so
-    a bare `?dl=` from anyone else is served inline, never as a download. */
-export function shareDownloadSig(key: string, name: string): string {
-  const secret =
-    process.env.SHARE_DL_SECRET ||
-    process.env.ADMIN_SESSION_SECRET ||
-    process.env.ADMIN_PASSWORD ||
-    "";
-  if (!secret) return "";
+    a bare `?dl=` from anyone else is served inline, never as a download.
+
+    S-42: fails CLOSED. The only accepted secret is the dedicated
+    SHARE_DL_SECRET; with none configured this returns null and callers must
+    offer no save at all (never `""`, which an unsigned request would match).
+    It deliberately does not borrow ADMIN_PASSWORD / ADMIN_SESSION_SECRET: a
+    share link must not be derived from the admin credential, and rotating one
+    must not break the other. */
+export function shareDownloadSig(key: string, name: string): string | null {
+  const secret = process.env.SHARE_DL_SECRET || "";
+  if (!secret) return null;
   return crypto
     .createHmac("sha256", secret)
     .update(`${key}\n${name}`)

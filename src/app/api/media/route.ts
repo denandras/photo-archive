@@ -1,7 +1,9 @@
+import { timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { s3Client, isPrivate, shareDownloadSig } from "@/lib/s3";
+import { publishedKeys } from "@/lib/published";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -11,8 +13,19 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Missing key" }, { status: 400 });
   }
 
+  if (key.includes("..")) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
   if (isPrivate(key)) {
     // Private marker on any path component (folder or file): not on the site.
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
+  // S-39/S-41: only keys the public gallery or an active share page publishes
+  // (their originals, thumbs and HEIC full renditions) may be presigned.
+  // Anything else — unpublished folders, the whitelist txts under lists/ — 404s.
+  if (!(await publishedKeys()).has(key)) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
@@ -26,7 +39,17 @@ export async function GET(request: NextRequest) {
   // pull the archive's originals down. Owner downloads use /api/admin/download.
   const dlName = (searchParams.get("dl") || "").slice(0, 200);
   const sig = searchParams.get("sig") || "";
-  const allowDl = !!dlName && sig === shareDownloadSig(key, dlName);
+  // S-42: fail closed. No SHARE_DL_SECRET => shareDownloadSig is null and no
+  // `dl=` is ever honoured; a present signature must be non-empty and match
+  // byte-for-byte under constant-time compare.
+  const expectedBuf = dlName ? shareDownloadSig(key, dlName) : null;
+  const sigBuf = Buffer.from(sig);
+  const allowDl =
+    !!dlName &&
+    expectedBuf !== null &&
+    sig.length > 0 &&
+    sigBuf.length === Buffer.byteLength(expectedBuf) &&
+    timingSafeEqual(sigBuf, Buffer.from(expectedBuf));
   const safeDl = allowDl
     ? dlName.replace(/[^\w.\- ()]/g, "_").slice(0, 120)
     : "";

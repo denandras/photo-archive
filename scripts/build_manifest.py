@@ -26,12 +26,18 @@ from whitelist import load_whitelist_text, parse_whitelist, is_whitelisted, is_p
     parse_share_list, load_optional_text
 
 OUTPUT_FILE = "public/manifest.json"
-SHARES_DIR = "public/shares"
+# S-40: share data is NOT a static asset. public/ is served as static files by
+# Next, so a share index there (or in this public git repo) made every unlisted
+# share enumerable. Shares now go to the private bucket under
+# _web-archive/shares/ (the app reads them server-side) plus a gitignored local
+# mirror in data/shares/.
+SHARES_DIR = "data/shares"
 CACHE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".manifest_cache.json")
 PUBLISH_TAG = "public"  # kept for cache compat; whitelist file is authoritative now
 IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".heic")
 SCAN_PREFIX = "media/kepek/Saját képek/"
 WEB_ARCHIVE = "media/kepek/Saját képek/_web-archive/"  # b59: back inside the library root, beside _temp/
+SHARES_S3_PREFIX = WEB_ARCHIVE + "shares/"  # S-40: share JSON store (bucket key prefix)
 WHITELIST_KEY = WEB_ARCHIVE + "lists/public-list.txt"
 SHARE_LIST_KEY = WEB_ARCHIVE + "lists/share-list.txt"
 HEAD_BYTES = 262144  # 256 KB covers EXIF + IPTC segments of any X100V JPEG
@@ -155,9 +161,40 @@ def resolve_dt(rec, rel_key, counters):
         return None
 
 
+def put_share_file(s3, name, data):
+    """Write one share JSON (slug.json / index.json) to BOTH the server-side
+    stores the app reads (S-40): the private bucket prefix
+    _web-archive/shares/ (canonical — this is what production reads) and the
+    gitignored local mirror data/shares/ (dev checkouts / offline probes).
+    Never under public/: Next would serve it as a static asset."""
+    text = json.dumps(data, indent=2)
+    os.makedirs(SHARES_DIR, exist_ok=True)
+    with open(os.path.join(SHARES_DIR, name), "w") as f:
+        f.write(text)
+    s3.put_object(Bucket=BUCKET, Key=SHARES_S3_PREFIX + name,
+                  Body=text.encode("utf-8"), ContentType="application/json",
+                  CacheControl="no-store")
+
+
+def prune_stale_shares(s3, keep_names):
+    """Drop share files (local mirror AND bucket) whose folder left the list."""
+    for fn in os.listdir(SHARES_DIR):
+        if fn.endswith(".json") and fn not in keep_names:
+            os.remove(os.path.join(SHARES_DIR, fn))
+            print(f"removed stale share file {fn}")
+    paginator = s3.get_paginator("list_objects_v2")
+    for page in paginator.paginate(Bucket=BUCKET, Prefix=SHARES_S3_PREFIX):
+        for obj in page.get("Contents", []):
+            name = obj["Key"][len(SHARES_S3_PREFIX):]
+            if name.endswith(".json") and name not in keep_names:
+                s3.delete_object(Bucket=BUCKET, Key=obj["Key"])
+                print(f"removed stale share object {name}")
+
+
 def build_shares(s3, all_images, cache, fetched_ref):
-    """Build public/shares/<slug>.json for every folder in share-list.txt.
-    Unlisted on the landing site; each folder becomes one slug page."""
+    """Build the share JSON for every folder in share-list.txt (data/shares
+    mirror + the bucket's _web-archive/shares/ prefix). Unlisted on the landing
+    site; each folder becomes one slug page. Nothing is published under public/."""
     share_text = None
     try:
         share_text = load_optional_text(s3, BUCKET, SHARE_LIST_KEY)
@@ -193,18 +230,14 @@ def build_shares(s3, all_images, cache, fetched_ref):
                 "height": rec["height"],
             })
         photos.sort(key=lambda p: p["time"])
-        with open(os.path.join(SHARES_DIR, f"{slug}.json"), "w") as f:
-            json.dump({"slug": slug, "folder": rule, "photos": photos}, f, indent=2)
+        put_share_file(s3, f"{slug}.json",
+                       {"slug": slug, "folder": rule, "photos": photos})
         index[slug] = {"folder": rule, "photos": len(photos)}
         print(f"  /s/{slug}: {rule} -> {len(photos)} photo(s)")
 
-    # drop share pages whose folder left the list
-    for fn in os.listdir(SHARES_DIR):
-        if fn.endswith(".json") and fn != "index.json" and fn[:-5] not in index:
-            os.remove(os.path.join(SHARES_DIR, fn))
-            print(f"removed stale share file {fn}")
-    with open(os.path.join(SHARES_DIR, "index.json"), "w") as f:
-        json.dump(index, f, indent=2)
+    keep = {f"{slug}.json" for slug in index} | {"index.json"}
+    prune_stale_shares(s3, keep)
+    put_share_file(s3, "index.json", index)
     return counters
 
 
@@ -273,7 +306,8 @@ def main():
     with open(OUTPUT_FILE, "w") as f:
         json.dump(manifest, f, indent=2)
 
-    # Unlisted share pages: public/shares/<slug>.json from share-list.txt
+    # Unlisted share pages: <slug>.json from share-list.txt (S-40: written to
+    # the private bucket + data/shares mirror, never public/)
     share_counters = build_shares(s3, all_images, cache, fetched_ref)
     untagged += share_counters["untagged"]
     pathdated += share_counters["pathdated"]

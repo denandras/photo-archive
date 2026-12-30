@@ -9,11 +9,12 @@ import { useRef, useEffect, useCallback, useState } from "react";
 import { createPortal } from "react-dom";
 import { ScrollRow, LightboxStage } from "./Gallery";
 
-type Photo = { src: string; full: string; dl: string; key: string; w: number; h: number; name: string };
+type Photo = { src: string; full: string; dl: string | null; key: string; w: number; h: number; name: string };
 
 function downloadHref(p: Photo) {
   // b67: the save href (key + name + signature) is built SERVER-SIDE in the
   // share page and handed down — /api/media only honours a signed `dl=`.
+  // S-42: null when SHARE_DL_SECRET is unset, so the save link is not offered.
   return p.dl;
 }
 
@@ -162,15 +163,18 @@ export default function ShareGallery({ photos, slug }: { photos: Photo[]; slug: 
                   )}
                 </>
               )}
-              {/* Full-size download of the photo in preview */}
-              <a
-                className="lightbox-download"
-                href={downloadHref(lightbox.photos[lightbox.index])}
-                onClick={(e) => e.stopPropagation()}
-                download
-              >
-                Download
-              </a>
+              {/* Full-size download of the photo in preview; omitted when the
+                  server has no SHARE_DL_SECRET to sign the save with (S-42). */}
+              {downloadHref(lightbox.photos[lightbox.index]) && (
+                <a
+                  className="lightbox-download"
+                  href={downloadHref(lightbox.photos[lightbox.index]) ?? undefined}
+                  onClick={(e) => e.stopPropagation()}
+                  download
+                >
+                  Download
+                </a>
+              )}
               <button
                 className="lightbox-close"
                 onClick={(e) => {

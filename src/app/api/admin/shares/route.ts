@@ -1,16 +1,14 @@
 import { NextResponse } from "next/server";
-import fs from "fs";
-import path from "path";
 import { verifyToken, ADMIN_COOKIE } from "@/lib/admin";
 import { cookies } from "next/headers";
 import { loadReadyFolders } from "@/lib/ready-shares";
+import { loadShareIndex, loadShare } from "@/lib/shares";
 
-/* Owner-only share dashboard data: the share pages built by build_manifest.py
-   (public/shares/index.json + <slug>.json). Answers 401 without the admin
-   cookie — the share list itself is unlisted, not public. */
+/* Owner-only share dashboard data: the share pages built by build_manifest.py.
+   Shares are read from the server-side share store (S-40: private bucket +
+   data/shares mirror — never public/ static files). Answers 401 without the
+   admin cookie — the share list itself is unlisted, not public. */
 
-type SharePhoto = { key: string; time: string };
-type Index = { [slug: string]: { folder: string; photos: number } };
 type Ready = {
   folder: string;
   photos: number;
@@ -25,39 +23,29 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const dir = path.join(process.cwd(), "public", "shares");
-  let index: Index = {};
-  try {
-    index = JSON.parse(fs.readFileSync(path.join(dir, "index.json"), "utf8")) as Index;
-  } catch {
-    index = {};
-  }
+  const index = await loadShareIndex();
 
   const origin = new URL(request.url).origin;
-  const shares = Object.entries(index).map(([slug, meta]) => {
-    let first: string | null = null;
-    let last: string | null = null;
-    try {
-      const file = JSON.parse(
-        fs.readFileSync(path.join(dir, `${slug}.json`), "utf8")
-      ) as { photos: SharePhoto[] };
-      const times = (file.photos || []).map((p) => p.time).filter(Boolean).sort();
+  const shares = await Promise.all(
+    Object.entries(index).map(async ([slug, meta]) => {
+      let first: string | null = null;
+      let last: string | null = null;
+      const file = await loadShare(slug);
+      const times = (file?.photos || []).map((p) => p.time).filter(Boolean).sort();
       if (times.length) {
         first = times[0].slice(0, 10);
         last = times[times.length - 1].slice(0, 10);
       }
-    } catch {
-      /* a share whose JSON is gone still shows from the index */
-    }
-    return {
-      slug,
-      folder: meta.folder,
-      photos: meta.photos,
-      first,
-      last,
-      url: `${origin}/s/${slug}`,
-    };
-  });
+      return {
+        slug,
+        folder: meta.folder,
+        photos: meta.photos,
+        first,
+        last,
+        url: `${origin}/s/${slug}`,
+      };
+    })
+  );
 
   shares.sort((a, b) => a.slug.localeCompare(b.slug));
 

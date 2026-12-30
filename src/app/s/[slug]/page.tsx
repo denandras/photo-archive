@@ -1,23 +1,12 @@
-import fs from "fs";
-import path from "path";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import ShareGallery from "@/components/ShareGallery";
 import { SiteHeader } from "@/components/Header";
 import { SiteFooter } from "@/components/Footer";
 import BuildWatchdog from "@/components/BuildWatchdog";
 import { shareDownloadSig } from "@/lib/s3";
-
-type SharePhoto = {
-  key: string; // S3 key relative to media/
-  name: string;
-  time: string;
-  width?: number | null;
-  height?: number | null;
-};
-
-type ShareFile = { slug: string; folder: string; photos: SharePhoto[] };
-type ShareIndex = { [slug: string]: { folder: string; photos: number } };
+import { loadShare, isValidSlug, type SharePhoto } from "@/lib/shares";
 
 const BROWSER_EXTS = new Set(["jpg", "jpeg", "png", "webp", "gif", "avif", "heic", "heif"]);
 
@@ -28,31 +17,17 @@ function fullKeyOf(p: SharePhoto): string {
   return ext === "heic" || ext === "heif" ? `kepek/Saját képek/_web-archive/fulls/${p.key}.jpg` : p.key;
 }
 
-function loadShare(slug: string): ShareFile | null {
-  const filePath = path.join(process.cwd(), "public", "shares", `${slug}.json`);
-  if (!fs.existsSync(filePath)) return null;
-  try {
-    return JSON.parse(fs.readFileSync(filePath, "utf8")) as ShareFile;
-  } catch {
-    return null;
-  }
-}
+// S-40: the page is request-dependent by design (reads the share from the
+// server-side store, never prerendered). Cache Components requires opting the
+// segment out of instant-navigation validation to allow that blocking render.
+export const instant = false;
 
-function loadShareIndex(): ShareIndex {
-  const filePath = path.join(process.cwd(), "public", "shares", "index.json");
-  if (!fs.existsSync(filePath)) return {};
-  try {
-    return JSON.parse(fs.readFileSync(filePath, "utf8")) as ShareIndex;
-  } catch {
-    return {};
-  }
-}
-
+// S-40: shares are server-side data only (private bucket + data/shares mirror),
+// never a repo file, so there is nothing to enumerate at build time.
+// cacheComponents forbids an EMPTY generateStaticParams — the placeholder keeps
+// the build green and 404s; every real slug renders on request (see below).
 export function generateStaticParams() {
-  const slugs = Object.keys(loadShareIndex());
-  // cacheComponents forbids an EMPTY generateStaticParams — before the first
-  // shared folder is listed, keep the build green with a 404 placeholder.
-  return slugs.length ? slugs.map((slug) => ({ slug })) : [{ slug: "__none__" }];
+  return [{ slug: "__none__" }];
 }
 
 export async function generateMetadata({
@@ -61,9 +36,16 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const share = loadShare(slug);
+  // Invalid slugs (the "__none__" build placeholder, any path-ish attempt)
+  // never reach the share store.
+  if (!isValidSlug(slug)) notFound();
+  const share = await loadShare(slug);
+  if (!share) notFound();
+  // NB: under Cache Components the PPR shell flushes before the page resolves,
+  // so a missing share still answers HTTP 200 with the 404 UI in the body
+  // (unchanged since b52); only the prerendered placeholder is a real 404.
   return {
-    title: share ? `${share.folder} — photo share` : "photo share",
+    title: `${share.folder} — photo share`,
     description: "Shared photo folder",
   };
 }
@@ -76,7 +58,13 @@ export default async function SharePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const share = loadShare(slug);
+
+  // S-40: never prerender or cache a share page. connection() stops prerender
+  // here, so every request reads the share fresh — a share edited or removed
+  // in the bucket is reflected immediately instead of baking an old photo list
+  // (or a revoked shoot) into a cached page.
+  await connection();
+  const share = await loadShare(slug);
   if (!share) notFound();
 
   const photos = share.photos
@@ -90,10 +78,13 @@ export default async function SharePage({
           : p.key.split("/").pop() || "photo.jpg";
       const dlKey = fullKeyOf(p);
       // A save needs a signature minted here (server-side secret) — /api/media
-      // refuses a bare `dl=` from anyone else (b67).
-      const dl =
-        `/api/media?key=${encodeURIComponent(dlKey)}&dl=${encodeURIComponent(dlName)}` +
-        `&sig=${encodeURIComponent(shareDownloadSig(dlKey, dlName))}`;
+      // refuses a bare `dl=` from anyone else (b67). S-42: without
+      // SHARE_DL_SECRET there is no signature, so no save link is offered.
+      const sig = shareDownloadSig(dlKey, dlName);
+      const dl = sig
+        ? `/api/media?key=${encodeURIComponent(dlKey)}&dl=${encodeURIComponent(dlName)}` +
+          `&sig=${encodeURIComponent(sig)}`
+        : null;
       return {
         src: mediaUrl(`kepek/Saját képek/_web-archive/thumbs/${p.key}`),
         full: mediaUrl(fullKeyOf(p)),

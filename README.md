@@ -18,3 +18,7 @@ npx next start -p 3000
 ## Deploy
 
 Pushes to `main` auto-deploy on Vercel (project `photo-archive`, domain `photos.andrasdenes.com`). The media proxy needs `S4_ACCESS_KEY_ID` / `S4_SECRET_ACCESS_KEY` set in the project environment; the S3 endpoint defaults to the public `s3.tb1.denandras.cloud`.
+
+The admin session cookie (`pa_admin`) lasts 30 days and carries a signed `v<version>.<exp>` payload; set `ADMIN_SESSION_VERSION` (server-side, default `1`) to any other value to invalidate every already-issued admin cookie at once without changing `ADMIN_PASSWORD`.
+
+Share-page per-photo saves are signed with `SHARE_DL_SECRET` (server-side only, never `NEXT_PUBLIC_*`). Without it the signature is `null` and share pages simply offer no save link (`/api/media` refuses every `dl=`). It is independent of the admin credential — do not reuse `ADMIN_PASSWORD`.

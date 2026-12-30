@@ -2,31 +2,20 @@ import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { Readable } from "stream";
 import { ZipArchive } from "archiver";
 import { NextRequest } from "next/server";
-import fs from "fs";
-import path from "path";
 import { s3Client, fullKeyOf } from "@/lib/s3";
-
-type SharePhoto = { key: string; name: string; time: string; width?: number | null; height?: number | null };
-
-function loadShare(slug: string) {
-  const file = path.join(process.cwd(), "public", "shares", `${slug}.json`);
-  if (!fs.existsSync(file)) return null;
-  try {
-    return JSON.parse(fs.readFileSync(file, "utf8")) as { slug: string; folder: string; photos: SharePhoto[] };
-  } catch {
-    return null;
-  }
-}
+import { loadShare } from "@/lib/shares";
 
 // GET /api/share/<slug>/download — a ZIP of the whole shared folder, streamed
 // member-by-member from S3 (nothing buffered). HEIC members come from the
 // JPEG renditions (fulls/<key>.jpg); everything else downloads the original.
+// The share list comes from the server-side share store (S-40) — there is no
+// static share file to enumerate.
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await params;
-  const share = loadShare(slug);
+  const share = await loadShare(slug);
   if (!share || share.photos.length === 0) {
     return Response.json({ error: "Not found" }, { status: 404 });
   }

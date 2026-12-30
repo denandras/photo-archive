@@ -45,6 +45,9 @@ next-env.d.ts
 # app local state
 scripts/.manifest_cache.json
 data/
+# S-40: share data is server-side only (private bucket + data/shares mirror).
+# Never publish it under public/ — Next serves public/ as static assets.
+public/shares/
 __pycache__/
 scripts/public/
 scripts/.thumbs_cache.json
